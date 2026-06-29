@@ -10,10 +10,19 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
 
     struct TicketHolder {
         string name;
-        string nik; // NOTE: In production, NIK must be stored in ECIES encrypted format (Proposal Section 8) to secure user privacy
+        bytes32 nikHash; // Hash NIK (keccak256) — NIK asli TIDAK PERNAH disimpan on-chain demi privasi.
         bool registered;
         bool used;
     }
+
+    // ─── Constants ───────────────────────────────────────────────────────────
+
+    /// @notice Penyebut basis points (10000 = 100%).
+    uint256 public constant BPS_DENOMINATOR = 10000;
+
+    /// @notice Batas atas royalti yang boleh diset penyelenggara (1000 bps = 10%).
+    ///         Mencegah konfigurasi royalti absurd yang merugikan pasar sekunder.
+    uint96 public constant MAX_ROYALTY_BPS = 1000;
 
     // ─── State Variables ─────────────────────────────────────────────────────
 
@@ -29,6 +38,13 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
     /// @dev owner => tokenId => TicketHolder[]
     mapping(address => mapping(uint256 => TicketHolder[]))
         private _ticketHolders;
+
+    /// @dev owner => tokenId => jumlah holder terdaftar yang BELUM check-in.
+    ///      Counter agregat agar perhitungan O(1) (hindari loop array — anti gas DoS).
+    mapping(address => mapping(uint256 => uint256)) private _unusedCount;
+
+    /// @dev owner => tokenId => jumlah holder yang SUDAH check-in.
+    mapping(address => mapping(uint256 => uint256)) private _usedCount;
 
     /// @dev tokenId => harga primary sale dalam wei (untuk referensi ceiling).
     mapping(uint256 => uint256) public primaryPrice;
@@ -86,6 +102,36 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
         uint256 index
     );
 
+    /// @notice Dipancarkan saat alamat marketplace resmi diubah oleh owner.
+    event AuthorizedMarketplaceUpdated(address indexed marketplace);
+
+    /// @notice Dipancarkan saat status gatekeeper diubah oleh owner.
+    event GateKeeperUpdated(address indexed gateKeeper, bool status);
+
+    /// @notice Dipancarkan saat nama kategori tiket diset/diubah.
+    event CategoryNameUpdated(uint256 indexed tokenId, string name);
+
+    /// @notice Dipancarkan saat kategori tiket dikonfigurasi via configureTicketCategory.
+    event TicketCategoryConfigured(
+        uint256 indexed tokenId,
+        uint256 supply,
+        uint256 price,
+        uint256 ceilingBps,
+        uint96 royaltyBps,
+        uint256 start,
+        uint256 end
+    );
+
+    /// @notice Dipancarkan saat kategori tiket dinamis dibuat via createTicketCategory.
+    event TicketCategoryCreated(
+        uint256 indexed tokenId,
+        address indexed creator,
+        uint256 supply,
+        uint256 price,
+        uint256 ceilingBps,
+        uint96 royaltyBps
+    );
+
     // ─── Errors ──────────────────────────────────────────────────────────────
 
     error UnauthorizedTransfer();
@@ -96,6 +142,14 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
     );
     error MarketplaceNotSet();
     error NotGateKeeper();
+    /// @dev Ceiling tidak boleh di bawah 100% (akan memblokir resale at-cost).
+    error InvalidCeilingBps(uint256 provided);
+    /// @dev Royalti melebihi batas maksimum (MAX_ROYALTY_BPS).
+    error InvalidRoyaltyBps(uint256 provided);
+    /// @dev Sale window tidak valid (start harus lebih kecil dari end bila keduanya diisi).
+    error InvalidSaleWindow(uint256 start, uint256 end);
+    /// @dev Kategori sudah memiliki tiket ter-mint; parameter tidak boleh diubah retroaktif.
+    error CategoryLocked(uint256 tokenId);
 
     // ─── Constructor ─────────────────────────────────────────────────────────
 
@@ -109,11 +163,13 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
     ///         Dipanggil setelah TicketMarketplace di-deploy.
     function setAuthorizedMarketplace(address marketplace) external onlyOwner {
         authorizedMarketplace = marketplace;
+        emit AuthorizedMarketplaceUpdated(marketplace);
     }
 
     /// @notice Set status alamat gatekeeper yang diizinkan membakar tiket di gerbang.
     function setGateKeeper(address gateKeeper, bool status) external onlyOwner {
         isGateKeeper[gateKeeper] = status;
+        emit GateKeeperUpdated(gateKeeper, status);
     }
 
     /// @notice Set nama kategori tiket.
@@ -122,6 +178,7 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
         string calldata name
     ) external onlyOwner {
         ticketCategoryName[tokenId] = name;
+        emit CategoryNameUpdated(tokenId, name);
     }
 
     /// @notice Konfigurasi kategori tiket baru.
@@ -141,12 +198,44 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
         uint256 start,
         uint256 end
     ) external onlyOwner {
+        // Kunci parameter setelah ada tiket ter-mint untuk mencegah perubahan
+        // harga/ceiling/royalti secara retroaktif yang merugikan pembeli.
+        if (totalMinted[tokenId] > 0) revert CategoryLocked(tokenId);
+        _validateCategoryParams(ceilingBps, royaltyBps, start, end);
+
         maxSupply[tokenId] = supply;
         primaryPrice[tokenId] = price;
         priceCeilingBps[tokenId] = ceilingBps;
         saleStart[tokenId] = start;
         saleEnd[tokenId] = end;
         _setTokenRoyalty(tokenId, owner(), royaltyBps);
+
+        emit TicketCategoryConfigured(
+            tokenId,
+            supply,
+            price,
+            ceilingBps,
+            royaltyBps,
+            start,
+            end
+        );
+    }
+
+    /// @dev Validasi parameter konfigurasi kategori agar tidak merusak invarian ekonomi.
+    ///      - ceilingBps minimal 100% (10000) agar resale at-cost tetap mungkin.
+    ///      - royaltyBps maksimal MAX_ROYALTY_BPS (10%).
+    ///      - start harus lebih kecil dari end bila keduanya non-zero.
+    function _validateCategoryParams(
+        uint256 ceilingBps,
+        uint96 royaltyBps,
+        uint256 start,
+        uint256 end
+    ) private pure {
+        if (ceilingBps < BPS_DENOMINATOR) revert InvalidCeilingBps(ceilingBps);
+        if (royaltyBps > MAX_ROYALTY_BPS) revert InvalidRoyaltyBps(royaltyBps);
+        if (start != 0 && end != 0 && start >= end) {
+            revert InvalidSaleWindow(start, end);
+        }
     }
 
     /// @notice Mint tiket ke address marketplace (escrow awal).
@@ -178,6 +267,13 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
         if (msg.sender != authorizedMarketplace && msg.sender != owner())
             revert UnauthorizedTransfer();
 
+        _validateCategoryParams(
+            params.ceilingBps,
+            params.royaltyBps,
+            params.start,
+            params.end
+        );
+
         uint256 tokenId = _nextTokenId++;
 
         maxSupply[tokenId] = params.supply;
@@ -202,6 +298,15 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
         totalMinted[tokenId] += params.supply;
         _mint(authorizedMarketplace, tokenId, params.supply, "");
 
+        emit TicketCategoryCreated(
+            tokenId,
+            creator,
+            params.supply,
+            params.price,
+            params.ceilingBps,
+            params.royaltyBps
+        );
+
         return tokenId;
     }
 
@@ -215,72 +320,57 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
     // ─── Identity & Check-in Functions ───────────────────────────────────────
 
     /// @notice Registrasi data pembeli tiket. Hanya bisa dipanggil oleh Marketplace resmi.
-    /// @dev NOTE: In production, the 'nik' parameter will receive ECIES-encrypted ciphertext to satisfy privacy requirements.
+    /// @dev `nikHash` adalah keccak256 dari NIK yang dihitung di sisi klien (frontend),
+    ///      sehingga NIK plaintext tidak pernah tercatat di ledger publik.
     function registerHolder(
         address owner,
         uint256 tokenId,
         string calldata name,
-        string calldata nik
+        bytes32 nikHash
     ) external {
         if (msg.sender != authorizedMarketplace) revert UnauthorizedTransfer();
         _ticketHolders[owner][tokenId].push(
-            TicketHolder({name: name, nik: nik, registered: true, used: false})
+            TicketHolder({name: name, nikHash: nikHash, registered: true, used: false})
         );
+        _unusedCount[owner][tokenId] += 1;
     }
 
-    /// @notice Dapatkan jumlah tiket yang sudah digunakan (di-check-in).
+    /// @notice Dapatkan jumlah tiket yang sudah digunakan (di-check-in). O(1).
     function getUsedTicketCount(
         address owner,
         uint256 tokenId
     ) public view returns (uint256) {
-        uint256 count = 0;
-        uint256 length = _ticketHolders[owner][tokenId].length;
-        for (uint256 i = 0; i < length; i++) {
-            if (
-                _ticketHolders[owner][tokenId][i].registered &&
-                _ticketHolders[owner][tokenId][i].used
-            ) {
-                count++;
-            }
-        }
-        return count;
+        return _usedCount[owner][tokenId];
     }
 
-    /// @notice Dapatkan jumlah tiket yang belum digunakan.
+    /// @notice Dapatkan jumlah tiket yang belum digunakan. O(1).
     function getUnusedTicketCount(
         address owner,
         uint256 tokenId
     ) public view returns (uint256) {
-        uint256 count = 0;
-        uint256 length = _ticketHolders[owner][tokenId].length;
-        for (uint256 i = 0; i < length; i++) {
-            if (
-                _ticketHolders[owner][tokenId][i].registered &&
-                !_ticketHolders[owner][tokenId][i].used
-            ) {
-                count++;
-            }
-        }
-        return count;
+        return _unusedCount[owner][tokenId];
     }
 
     /// @notice Hapus data holder yang belum digunakan (saat resale terjual). Hanya bisa dipanggil oleh Marketplace resmi.
+    /// @dev Menghapus holder unused dengan index TERKECIL secara deterministik menggunakan
+    ///      swap-and-pop, sehingga array benar-benar menyusut (tidak menyisakan "zombie"
+    ///      seperti `delete`) — mencegah pembengkakan array & gas DoS.
     function removeUnusedHolder(address owner, uint256 tokenId) external {
         if (msg.sender != authorizedMarketplace) revert UnauthorizedTransfer();
-        uint256 length = _ticketHolders[owner][tokenId].length;
-        bool found = false;
+        TicketHolder[] storage holders = _ticketHolders[owner][tokenId];
+        uint256 length = holders.length;
         for (uint256 i = 0; i < length; i++) {
-            if (
-                _ticketHolders[owner][tokenId][i].registered &&
-                !_ticketHolders[owner][tokenId][i].used
-            ) {
-                // Hapus dengan delete untuk mempertahankan index array
-                delete _ticketHolders[owner][tokenId][i];
-                found = true;
-                break;
+            if (holders[i].registered && !holders[i].used) {
+                uint256 last = length - 1;
+                if (i != last) {
+                    holders[i] = holders[last];
+                }
+                holders.pop();
+                _unusedCount[owner][tokenId] -= 1;
+                return;
             }
         }
-        require(found, "No unused ticket holder found");
+        revert("No unused ticket holder found");
     }
 
     /// @notice Melakukan check-in tiket penonton di gerbang masuk oleh gatekeeper resmi.
@@ -317,6 +407,8 @@ contract TicketNFT is ERC1155, ERC2981, Ownable {
         );
 
         _ticketHolders[from][tokenId][index].used = true;
+        _usedCount[from][tokenId] += 1;
+        _unusedCount[from][tokenId] -= 1;
 
         emit TicketCheckedIn(from, tokenId, index);
     }

@@ -62,11 +62,11 @@ export function TicketCard({ tokenId, holder, index, balance, unusedIndex }: Tic
     : 0n;
   const formattedMax = maxResale ? Number(formatUnits(maxResale, 18)) : 0;
 
-  // Mask NIK for privacy: show first 4 and last 4 digits
+  // Tampilkan hash NIK (bytes32) tersamar: 4 awal + 4 akhir.
   const maskedNik =
-    holder.nik.length > 8
-      ? `${holder.nik.slice(0, 4)}••••••${holder.nik.slice(-4)}`
-      : holder.nik;
+    holder.nikHash && holder.nikHash.length > 8
+      ? `${holder.nikHash.slice(0, 4)}••••••${holder.nikHash.slice(-4)}`
+      : holder.nikHash;
 
   // Validation
   const inputPriceWei = resalePrice ? parseUnits(resalePrice.toString(), 18) : 0n;

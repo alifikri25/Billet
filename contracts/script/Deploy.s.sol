@@ -28,6 +28,10 @@ contract DeployScript is Script {
         // 4. Autorisasi marketplace di NFT contract
         nft.setAuthorizedMarketplace(address(marketplace));
 
+        // 4b. Whitelist deployer sebagai kreator agar bisa membuat event via createAndListEvent.
+        //     Pada produksi, owner menambahkan kreator/agency tepercaya lainnya melalui fungsi ini.
+        marketplace.setApprovedCreator(deployer, true);
+
         // 5. Setup kategori tiket (IDRX decimal = 18)
         //    configureTicketCategory(tokenId, maxSupply, price, ceilingBps, royaltyBps, start, end)
         nft.configureTicketCategory(1, 1000, 100_000 * 10**18, 11000, 500, 0, 0);  // REGULER (Rp100.000, ceiling 110%, royalty 5%, tanpa batas waktu)

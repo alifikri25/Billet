@@ -101,9 +101,9 @@ contract TicketMarketplaceTest is TestHelper {
         vm.prank(alice);
         idrx.approve(address(marketplace), 0);
 
-        string[] memory niks = new string[](1);
+        bytes32[] memory niks = new bytes32[](1);
         string[] memory names = new string[](1);
-        niks[0] = "111"; names[0] = "A";
+        niks[0] = _hash("111"); names[0] = "A";
 
         vm.prank(alice);
         vm.expectRevert(
@@ -121,9 +121,9 @@ contract TicketMarketplaceTest is TestHelper {
     }
 
     function test_BuyPrimary_RevertIfListingNotActive() public {
-        string[] memory niks = new string[](1);
+        bytes32[] memory niks = new bytes32[](1);
         string[] memory names = new string[](1);
-        niks[0] = "111"; names[0] = "A";
+        niks[0] = _hash("111"); names[0] = "A";
 
         vm.prank(alice);
         vm.expectRevert(
@@ -154,9 +154,9 @@ contract TicketMarketplaceTest is TestHelper {
         marketplace.listPrimary(TOKEN_VVIP, 5, PRICE_REGULER);
         vm.stopPrank();
 
-        string[] memory niks = new string[](1);
+        bytes32[] memory niks = new bytes32[](1);
         string[] memory names = new string[](1);
-        niks[0] = "111"; names[0] = "A";
+        niks[0] = _hash("111"); names[0] = "A";
 
         vm.prank(alice);
         vm.expectRevert(
@@ -180,9 +180,9 @@ contract TicketMarketplaceTest is TestHelper {
         marketplace.listPrimary(TOKEN_VVIP, 5, PRICE_REGULER);
         vm.stopPrank();
 
-        string[] memory niks = new string[](1);
+        bytes32[] memory niks = new bytes32[](1);
         string[] memory names = new string[](1);
-        niks[0] = "111"; names[0] = "A";
+        niks[0] = _hash("111"); names[0] = "A";
 
         vm.prank(alice);
         vm.expectRevert(
@@ -221,9 +221,9 @@ contract TicketMarketplaceTest is TestHelper {
         marketplace.listPrimary(TOKEN_VVIP, 5, PRICE_REGULER);
         vm.stopPrank();
 
-        string[] memory niks = new string[](1);
+        bytes32[] memory niks = new bytes32[](1);
         string[] memory names = new string[](1);
-        niks[0] = "111"; names[0] = "A";
+        niks[0] = _hash("111"); names[0] = "A";
 
         // 1. Tepat 1 detik SEBELUM penjualan dimulai (start - 1) -> HARUS REVERT
         vm.warp(start - 1);
@@ -557,11 +557,11 @@ contract TicketMarketplaceTest is TestHelper {
         marketplace.listPrimary(TOKEN_REGULER, 2, PRICE_REGULER);
         vm.stopPrank();
 
-        string[] memory niks = new string[](2);
+        bytes32[] memory niks = new bytes32[](2);
         string[] memory names = new string[](2);
-        niks[0] = "3171012345670001";
+        niks[0] = _hash("3171012345670001");
         names[0] = "Joko";
-        niks[1] = "3171012345670002";
+        niks[1] = _hash("3171012345670002");
         names[1] = "Siti";
 
         vm.prank(alice);
@@ -571,9 +571,9 @@ contract TicketMarketplaceTest is TestHelper {
         TicketNFT.TicketHolder[] memory holders = nft.getTicketHolders(alice, TOKEN_REGULER);
         assertEq(holders.length, 2, "Harus ada 2 holder terdaftar");
         assertEq(holders[0].name, "Joko");
-        assertEq(holders[0].nik, "3171012345670001");
+        assertEq(holders[0].nikHash, _hash("3171012345670001"));
         assertEq(holders[1].name, "Siti");
-        assertEq(holders[1].nik, "3171012345670002");
+        assertEq(holders[1].nikHash, _hash("3171012345670002"));
     }
 
     function test_Buy_RevertIfArrayLengthMismatch() public {
@@ -582,9 +582,9 @@ contract TicketMarketplaceTest is TestHelper {
         marketplace.listPrimary(TOKEN_REGULER, 1, PRICE_REGULER);
         vm.stopPrank();
 
-        string[] memory niks = new string[](2); // mismatch: beli 1 tapi array isi 2
+        bytes32[] memory niks = new bytes32[](2); // mismatch: beli 1 tapi array isi 2
         string[] memory names = new string[](1);
-        niks[0] = "111"; niks[1] = "222";
+        niks[0] = _hash("111"); niks[1] = _hash("222");
         names[0] = "A";
 
         vm.prank(alice);
@@ -599,9 +599,9 @@ contract TicketMarketplaceTest is TestHelper {
         marketplace.listPrimary(TOKEN_REGULER, 1, PRICE_REGULER);
         vm.stopPrank();
 
-        string[] memory aliceNiks = new string[](1);
+        bytes32[] memory aliceNiks = new bytes32[](1);
         string[] memory aliceNames = new string[](1);
-        aliceNiks[0] = "3171012345670001";
+        aliceNiks[0] = _hash("3171012345670001");
         aliceNames[0] = "Alice Holder";
 
         vm.prank(alice);
@@ -619,28 +619,24 @@ contract TicketMarketplaceTest is TestHelper {
         vm.stopPrank();
 
         // Listing ID untuk resale REGULER adalah 1
-        string[] memory bobNiks = new string[](1);
+        bytes32[] memory bobNiks = new bytes32[](1);
         string[] memory bobNames = new string[](1);
-        bobNiks[0] = "3171012345679999";
+        bobNiks[0] = _hash("3171012345679999");
         bobNames[0] = "Bob Buyer";
 
         vm.prank(bob);
         marketplace.buyTicket(1, 1, bobNiks, bobNames);
 
         // 3. Verifikasi resinkronisasi identitas otomatis:
-        //    - Identitas Alice dihapus (dalam solusi no 2 dihapus artinya `delete` sehingga array tetap length 1 tapi kosong)
-        //    WAIT! This test assumes length is 0! "Identitas Alice harus dihapus saat resale"
-        //    I'll let the test run. If it fails, I'll update the test because we changed from swap-and-pop to delete!
+        //    Dengan swap-and-pop (Tahap 5/F6), identitas Alice DIHAPUS PENUH dari array
+        //    sehingga tidak ada "zombie entry" yang tertinggal.
         TicketNFT.TicketHolder[] memory holdersAliceAfter = nft.getTicketHolders(alice, TOKEN_REGULER);
-        // The length is actually 1, but registered is false. I will leave the original test code here
-        // and fix it during compilation/testing if it fails.
-        // Or wait, if I can fix it now, it's better! I'll change it now to assert registered == false.
-        assertEq(holdersAliceAfter.length, 1, "Identitas Alice tidak di-pop tapi di-delete");
-        assertFalse(holdersAliceAfter[0].registered, "Status registered harus false setelah resale");
+        assertEq(holdersAliceAfter.length, 0, "Identitas Alice harus terhapus penuh via swap-and-pop");
+        assertEq(nft.getUnusedTicketCount(alice, TOKEN_REGULER), 0, "Counter unused Alice harus 0");
 
         TicketNFT.TicketHolder[] memory holdersBob = nft.getTicketHolders(bob, TOKEN_REGULER);
         assertEq(holdersBob.length, 1, "Identitas Bob harus terdaftar");
         assertEq(holdersBob[0].name, "Bob Buyer");
-        assertEq(holdersBob[0].nik, "3171012345679999");
+        assertEq(holdersBob[0].nikHash, _hash("3171012345679999"));
     }
 }

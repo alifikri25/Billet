@@ -282,7 +282,7 @@ export default function GatekeeperPage() {
                               const nikKey = `${ticket.tokenId}-${holder.originalIndex}`;
                               const currentNik = nikInputs[nikKey] || "";
                               const hashedInput = currentNik.trim() ? keccak256(toBytes(currentNik.trim())) : "";
-                              const isMatch = hashedInput === holder.nik;
+                              const isMatch = hashedInput === holder.nikHash;
 
                               return (
                                 <div key={holder.originalIndex} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 border border-hairline bg-canvas relative overflow-hidden">
@@ -293,7 +293,7 @@ export default function GatekeeperPage() {
                                       <User className="w-4 h-4 text-primary shrink-0" />
                                       <p className="font-caption-uppercase text-[11px] text-white tracking-wider font-bold truncate">{holder.name || "—"}</p>
                                     </div>
-                                    <p className="font-body-sm text-xs text-body break-all">Hash KTP: {holder.nik || "—"} • ID: {ticket.tokenId}-{holder.originalIndex}</p>
+                                    <p className="font-body-sm text-xs text-body break-all">Hash KTP: {holder.nikHash || "—"} • ID: {ticket.tokenId}-{holder.originalIndex}</p>
                                   </div>
 
                                   <div className="shrink-0 pl-4 sm:pl-0 sm:w-48 flex flex-col items-end gap-2">

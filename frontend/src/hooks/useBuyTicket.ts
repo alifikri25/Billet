@@ -13,7 +13,7 @@ export function useBuyTicket() {
     listingId: bigint,
     amount: number,
     totalPrice: string,
-    niks: string[],
+    niks: `0x${string}`[],
     names: string[]
   ) => {
     try {

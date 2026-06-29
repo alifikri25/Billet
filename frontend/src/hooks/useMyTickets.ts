@@ -5,7 +5,8 @@ import { baseSepolia } from "viem/chains";
 
 export interface TicketHolder {
   name: string;
-  nik: string;
+  /** Hash NIK (keccak256, bytes32). NIK asli tidak pernah disimpan on-chain. */
+  nikHash: `0x${string}`;
   registered: boolean;
   used: boolean;
 }

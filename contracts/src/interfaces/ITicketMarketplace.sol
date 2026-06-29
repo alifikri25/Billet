@@ -56,6 +56,10 @@ interface ITicketMarketplace {
     error ZeroAddress();
     error InsufficientListingAmount(uint256 available, uint256 requested);
     error ExceedsMaxPurchaseLimit();
+    error InsufficientEscrowBalance(uint256 available, uint256 requested);
+    error NotApprovedCreator();
+    error WalletLimitExceeded(uint256 tokenId, uint256 attempted, uint256 max);
+    error NikLimitExceeded(uint256 tokenId, uint256 attempted, uint256 max);
 
     // ─── Functions ───────────────────────────────────────────────────────────
 
@@ -78,7 +82,7 @@ interface ITicketMarketplace {
     function buyTicket(
         uint256 listingId,
         uint256 amount,
-        string[] calldata niks,
+        bytes32[] calldata nikHashes,
         string[] calldata names
     ) external;
 

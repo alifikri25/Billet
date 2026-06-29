@@ -53,8 +53,8 @@ contract RunE2E is Script {
         // 2. User 1 Beli dari Primary
         vm.startBroadcast(user1Pk);
         idrx.approve(marketplaceAddr, primaryPrice);
-        string[] memory niks = new string[](1);
-        niks[0] = "3271110001";
+        bytes32[] memory niks = new bytes32[](1);
+        niks[0] = keccak256(bytes("3271110001"));
         string[] memory names = new string[](1);
         names[0] = "Alice";
         marketplace.buyTicket(primaryListingId, 1, niks, names);
@@ -70,8 +70,8 @@ contract RunE2E is Script {
         // 3. User 2 Beli dari User 1 (Secondary)
         vm.startBroadcast(user2Pk);
         idrx.approve(marketplaceAddr, resalePrice1);
-        string[] memory niks2 = new string[](1);
-        niks2[0] = "3271110002";
+        bytes32[] memory niks2 = new bytes32[](1);
+        niks2[0] = keccak256(bytes("3271110002"));
         string[] memory names2 = new string[](1);
         names2[0] = "Bob";
         marketplace.buyTicket(resale1ListingId, 1, niks2, names2);
@@ -87,8 +87,8 @@ contract RunE2E is Script {
         // 4. User 3 Beli dari User 2 (Secondary)
         vm.startBroadcast(user3Pk);
         idrx.approve(marketplaceAddr, resalePrice2);
-        string[] memory niks3 = new string[](1);
-        niks3[0] = "3271110003";
+        bytes32[] memory niks3 = new bytes32[](1);
+        niks3[0] = keccak256(bytes("3271110003"));
         string[] memory names3 = new string[](1);
         names3[0] = "Carol";
         marketplace.buyTicket(resale2ListingId, 1, niks3, names3);

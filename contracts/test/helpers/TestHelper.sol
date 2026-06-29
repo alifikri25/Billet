@@ -60,6 +60,11 @@ abstract contract TestHelper is Test {
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
 
+    /// @dev Hash NIK seperti yang dilakukan frontend (client-side hashing).
+    function _hash(string memory s) internal pure returns (bytes32) {
+        return keccak256(bytes(s));
+    }
+
     /// @dev Shortcut: mint + list primary sejumlah `amount` tiket REGULER.
     function _mintAndListPrimary(uint256 tokenId, uint256 amount, uint256 price)
         internal
@@ -78,10 +83,10 @@ abstract contract TestHelper is Test {
     function _aliceBuysFrom(uint256 listingId, uint256 amount, uint256 /* pricePerUnit */)
         internal
     {
-        string[] memory niks = new string[](amount);
+        bytes32[] memory niks = new bytes32[](amount);
         string[] memory names = new string[](amount);
         for (uint256 i = 0; i < amount; i++) {
-            niks[i] = "1234567890123456";
+            niks[i] = _hash("1234567890123456");
             names[i] = "Alice Holder";
         }
         vm.prank(alice);
@@ -92,10 +97,10 @@ abstract contract TestHelper is Test {
     function _buy(address actor, uint256 listingId, uint256 amount)
         internal
     {
-        string[] memory niks = new string[](amount);
+        bytes32[] memory niks = new bytes32[](amount);
         string[] memory names = new string[](amount);
         for (uint256 i = 0; i < amount; i++) {
-            niks[i] = "1234567890123456";
+            niks[i] = _hash("1234567890123456");
             names[i] = "Mock Holder";
         }
         vm.prank(actor);

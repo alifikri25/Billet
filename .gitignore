@@ -12,4 +12,17 @@ frontend/.env*
 # Indexer
 indexer/node_modules/
 indexer/.ponder/
-indexer/.env.localclean-code.md
+indexer/.env.local
+clean-code.md
+
+# Dokumen skripsi & catatan internal (tidak untuk repo publik)
+skripsi/
+*.pdf
+CLAUDE.md
+PRD-PERBAIKAN.md
+REVIEW.md
+ROADMAP-PRODUKSI-VS-SKRIPSI.md
+
+# Build artifacts
+contracts/.next/
+contracts/.gas-snapshot

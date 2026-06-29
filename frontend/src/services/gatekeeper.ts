@@ -9,7 +9,8 @@ const publicClient = createPublicClient({
 
 export interface TicketHolder {
   name: string;
-  nik: string;
+  /** Hash NIK (keccak256, bytes32). NIK asli tidak pernah disimpan on-chain. */
+  nikHash: `0x${string}`;
   registered: boolean;
   used: boolean;
 }
@@ -28,7 +29,7 @@ export async function getHoldersFromBlockchain(
 
     return data.map((item) => ({
       name: item.name,
-      nik: item.nik,
+      nikHash: item.nikHash,
       registered: item.registered,
       used: item.used,
     }))

@@ -157,7 +157,7 @@ contract TicketNFTTest is TestHelper {
         vm.startPrank(alice);
         
         vm.expectRevert(TicketNFT.UnauthorizedTransfer.selector);
-        nft.registerHolder(alice, TOKEN_REGULER, "Alice", "1234567890123456");
+        nft.registerHolder(alice, TOKEN_REGULER, "Alice", _hash("1234567890123456"));
 
         vm.expectRevert(TicketNFT.UnauthorizedTransfer.selector);
         nft.removeUnusedHolder(alice, TOKEN_REGULER);
@@ -176,7 +176,7 @@ contract TicketNFTTest is TestHelper {
 
         // 2. Simulasi registrasi oleh authorizedMarketplace
         vm.prank(address(marketplace));
-        nft.registerHolder(alice, TOKEN_REGULER, "Alice", "1234567890123456");
+        nft.registerHolder(alice, TOKEN_REGULER, "Alice", _hash("1234567890123456"));
 
         // Mint tiket dari marketplace ke Alice untuk simulasi kepemilikan
         vm.prank(address(marketplace));
@@ -212,7 +212,7 @@ contract TicketNFTTest is TestHelper {
 
         // Simulasi registrasi
         vm.prank(address(marketplace));
-        nft.registerHolder(alice, TOKEN_REGULER, "Alice", "1234567890123456");
+        nft.registerHolder(alice, TOKEN_REGULER, "Alice", _hash("1234567890123456"));
 
         // Alice mencoba check-in tiketnya sendiri (bukan gatekeeper) -> HARUS REVERT
         vm.prank(alice);
@@ -233,7 +233,7 @@ contract TicketNFTTest is TestHelper {
         vm.stopPrank();
 
         vm.prank(address(marketplace));
-        nft.registerHolder(alice, TOKEN_REGULER, "Alice", "1234567890123456");
+        nft.registerHolder(alice, TOKEN_REGULER, "Alice", _hash("1234567890123456"));
 
         vm.prank(address(marketplace));
         nft.safeTransferFrom(address(marketplace), alice, TOKEN_REGULER, 1, "");
@@ -257,7 +257,7 @@ contract TicketNFTTest is TestHelper {
         vm.stopPrank();
 
         vm.prank(address(marketplace));
-        nft.registerHolder(alice, TOKEN_REGULER, "Alice", "1234567890123456");
+        nft.registerHolder(alice, TOKEN_REGULER, "Alice", _hash("1234567890123456"));
 
         vm.prank(address(marketplace));
         nft.safeTransferFrom(address(marketplace), alice, TOKEN_REGULER, 1, "");
@@ -286,7 +286,7 @@ contract TicketNFTTest is TestHelper {
         vm.stopPrank();
 
         vm.prank(address(marketplace));
-        nft.registerHolder(alice, TOKEN_REGULER, "Alice", "1234567890123456");
+        nft.registerHolder(alice, TOKEN_REGULER, "Alice", _hash("1234567890123456"));
 
         vm.prank(address(marketplace));
         nft.safeTransferFrom(address(marketplace), alice, TOKEN_REGULER, 1, "");
